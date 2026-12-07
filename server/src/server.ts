@@ -6,13 +6,13 @@ import { pathToFileURL } from "node:url";
 import http from "node:http";
 import { Server } from "socket.io";
 
-import { connectDB } from "./src/config/db.js";
-import { verifySessionToken } from "./src/lib/utils.js";
-import type { MessageRecord } from "./src/models/messageModel.js";
-import User from "./src/models/userModel.js";
-import userRouter from "./src/routes/userRoutes.js";
-import messageRouter from "./src/routes/messageRoutes.js";
-import { handleBodyError, validateImageSize } from "./src/middleware/error.js";
+import { connectDB } from "./config/db.js";
+import { verifySessionToken } from "./lib/utils.js";
+import type { MessageRecord } from "./models/messageModel.js";
+import User from "./models/userModel.js";
+import userRouter from "./routes/userRoutes.js";
+import messageRouter from "./routes/messageRoutes.js";
+import { handleBodyError, validateImageSize } from "./middleware/error.js";
 
 const app = express();
 

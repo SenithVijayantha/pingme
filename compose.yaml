@@ -12,8 +12,8 @@ services:
 
   server:
     build:
-      context: ./server
-    env_file: ./server/.env
+      context: ./src/server
+    env_file: ./src/server/.env
     environment:
       MONGO_URI: mongodb://mongo:27017/pingme
       NODE_ENV: dev

@@ -25,7 +25,7 @@ test(
     );
     t.mock.method(Message, "create", async (message: Record<string, unknown>) => message);
 
-    const { default: server, io } = await import("../server.js");
+    const { default: server, io } = await import("../src/server.js");
     t.mock.method(User, "findById", (id: string) => ({
       select: async () => accounts.has(id) ? { _id: id } : null,
     }));

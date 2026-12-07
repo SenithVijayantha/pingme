@@ -10,7 +10,8 @@ import mongoose from "mongoose";
 import cloudinary from "../config/cloudinary.js";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
-import { io } from "../../server.js";
+import { io } from "../server.js";
+import { historyPageSize } from "../constants/index.js";
 
 type IdParams = { id: string };
 type Sidebar = { users: PublicUser[]; unseenMessages: Record<string, number> };
@@ -56,8 +57,6 @@ export const getUsersForSidebar: RequestHandler<
     });
   }
 };
-
-const historyPageSize = 50;
 
 // Load one conversation page, newest first in the database.
 export const getMessages: RequestHandler<
