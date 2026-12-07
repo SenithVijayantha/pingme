@@ -12,8 +12,8 @@ import { protectRoute } from "../middleware/auth.js";
 
 const userRouter = express.Router();
 
-userRouter.post("/signup", limitAuthAttempts("signup", 5), signup);
-userRouter.post("/login", limitAuthAttempts("login", 20), login);
+userRouter.post("/signup", limitAuthAttempts(5), signup);
+userRouter.post("/login", limitAuthAttempts(20), login);
 userRouter.post("/logout", logout);
 userRouter.put("/update-profile", protectRoute, updateProfile);
 userRouter.get("/check", protectRoute, checkAuth);
