@@ -6,9 +6,9 @@ import {
   logout,
   signup,
   updateProfile,
-} from "../controllers/userController.js";
-import { limitAuthAttempts } from "../middleware/authRateLimit.js";
-import { protectRoute } from "../middleware/auth.js";
+} from "./user.controller.js";
+import { limitAuthAttempts } from "../../middleware/authRateLimit.js";
+import { protectRoute } from "../../middleware/auth.js";
 
 const userRouter = express.Router();
 

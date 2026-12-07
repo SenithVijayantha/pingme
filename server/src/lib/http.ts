@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import type { UserRecord } from "../models/userModel.js";
+import type { UserRecord } from "../modules/user/user.model.js";
 
 export type PublicUser = Omit<UserRecord, "password">;
 export type Failure = { success: false; message?: string };

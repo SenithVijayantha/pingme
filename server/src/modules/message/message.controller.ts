@@ -4,14 +4,15 @@ import {
   errorMessage,
   type Failure,
   type PublicUser,
-} from "../lib/http.js";
-import type { MessageRecord } from "../models/messageModel.js";
+} from "../../lib/http.js";
+import type { MessageRecord } from "./message.model.js";
 import mongoose from "mongoose";
-import cloudinary from "../config/cloudinary.js";
-import Message from "../models/messageModel.js";
-import User from "../models/userModel.js";
-import { io } from "../server.js";
-import { historyPageSize } from "../constants/index.js";
+import cloudinary from "../../config/cloudinary.js";
+import Message from "./message.model.js";
+import User from "../user/user.model.js";
+import { io } from "../../lib/socket.js";
+
+const historyPageSize = 50;
 
 type IdParams = { id: string };
 type Sidebar = { users: PublicUser[]; unseenMessages: Record<string, number> };

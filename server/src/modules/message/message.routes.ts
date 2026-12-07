@@ -1,11 +1,11 @@
 import express from "express";
-import { protectRoute } from "../middleware/auth.js";
+import { protectRoute } from "../../middleware/auth.js";
 import {
   getMessages,
   getUsersForSidebar,
   markMessagesAsSeen,
   sendMessage,
-} from "../controllers/messageController.js";
+} from "./message.controller.js";
 
 const messageRouter = express.Router();
 

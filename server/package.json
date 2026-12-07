@@ -4,7 +4,7 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "server": "nodemon --watch . --ext ts --ignore dist --exec tsx server.ts",
+    "server": "nodemon --watch . --ext ts --ignore dist --exec tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test test/*.test.ts",

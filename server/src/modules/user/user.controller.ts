@@ -4,12 +4,12 @@ import {
   sessionUser,
   type PublicUser,
   type Failure,
-} from "../lib/http.js";
+} from "../../lib/http.js";
 import bcrypt from "bcryptjs";
 
-import { generateToken } from "../lib/utils.js";
-import User from "../models/userModel.js";
-import cloudinary from "../config/cloudinary.js";
+import { generateToken } from "../../lib/utils.js";
+import User from "./user.model.js";
+import cloudinary from "../../config/cloudinary.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 

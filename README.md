@@ -105,12 +105,15 @@ client/
   src/contexts/    Browser session, socket connection, and chat state
   public/          Static images and icons
 server/
-  server.ts        HTTP server, middleware, router mounts, and socket events
-  routes/          Authentication and message routes
-  controllers/     Account, conversation, and upload handlers
-  middleware/      Session cookie verification
-  models/          Mongoose user and message schemas
-  config/          MongoDB and Cloudinary connections
+  src/
+    server.ts        HTTP startup, router mounts, and socket session handling
+    modules/user/    Account and profile routes, controller, and Mongoose model
+    modules/message/ Conversation routes, controller, and Mongoose model
+    config/          Environment, allowed origins, MongoDB, and Cloudinary
+    constants/       Shared image size limit
+    lib/             HTTP helpers, session tokens, and Socket.IO instance
+    middleware/      Authentication, rate limits, and request validation
+  test/            Socket session and private delivery integration test
   Dockerfile       Compiles TypeScript and packages the production server
 Dockerfile         Node image recipe used by the client
 compose.yaml       Local services, ports, health check, and database volume
@@ -170,7 +173,7 @@ Set `NEXT_PUBLIC_BACKEND_URL` to the public API origin **before** building the c
 
 From `server/`, run `npm ci` and `npm run build`. The compiler uses strict checking, ES2022, and NodeNext module resolution. Relative imports in TypeScript use the emitted `.js` extension so Node can load the compiled ES modules. The type check includes the integration test, and the production build emits only application code. ESLint loads its configuration directly from `eslint.config.mjs` before compilation.
 
-Set `NODE_ENV=production` for secure cross-site session cookies. Run `npm start` to bind the configured port, or import the default HTTP server from `dist/server.js` in a managed runtime. Production requires the compiled files, package manifest, and runtime dependencies (`npm ci --omit=dev`). The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/server.ts) · [Compose configuration](compose.yaml)
+Set `NODE_ENV=production` for secure cross-site session cookies. Run `npm start` to bind the configured port, or import the default HTTP server from `dist/server.js` in a managed runtime. Production requires the compiled files, package manifest, and runtime dependencies (`npm ci --omit=dev`). The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/src/server.ts) · [Compose configuration](compose.yaml)
 
 ## Contributing
 

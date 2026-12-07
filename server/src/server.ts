@@ -4,16 +4,17 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { pathToFileURL } from "node:url";
 import http from "node:http";
-import { Server } from "socket.io";
+import { io } from "./lib/socket.js";
 
 import { connectDB } from "./config/db.js";
 import { verifySessionToken } from "./lib/utils.js";
-import type { MessageRecord } from "./models/messageModel.js";
-import User from "./models/userModel.js";
-import userRouter from "./routes/userRoutes.js";
-import messageRouter from "./routes/messageRoutes.js";
+import User from "./modules/user/user.model.js";
+import userRouter from "./modules/user/user.routes.js";
+import messageRouter from "./modules/message/message.routes.js";
 import { handleBodyError, validateImageSize } from "./middleware/error.js";
-import { requiredEnv } from "./config/env.js";
+import { allowedOrigins } from "./config/cors.js";
+
+export { io };
 
 const app = express();
 
@@ -24,10 +25,6 @@ if (process.env.TRUSTED_PROXIES)
   );
 
 const port = process.env.PORT || 5001;
-const allowedOrigins = requiredEnv("CORS_ORIGINS")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
 
 // Middleware
 app.use(cookieParser());
@@ -54,29 +51,7 @@ app.use("/api/messages", messageRouter);
 const server = http.createServer(app);
 
 // Setup Socket.IO
-type ServerEvents = {
-  newMessage: (message: MessageRecord) => void;
-  getOnlineUsers: (users: string[]) => void;
-  sessionExpired: () => void;
-};
-type SocketSession = { userId: string; expiresAt: number };
-
-export const io = new Server<
-  Record<string, never>,
-  ServerEvents,
-  Record<string, never>,
-  SocketSession
->(server, {
-  cors: {
-    origin: allowedOrigins,
-    credentials: true,
-  },
-  allowRequest: (req, callback) => {
-    const origin = req.headers.origin;
-    callback(null, origin === undefined || allowedOrigins.includes(origin));
-  },
-});
-
+io.attach(server);
 io.engine.use(cookieParser());
 io.use(async (socket, next) => {
   try {

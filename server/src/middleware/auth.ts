@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import User from "../models/userModel.js";
+import User from "../modules/user/user.model.js";
 import { verifySessionToken } from "../lib/utils.js";
 
 /**
