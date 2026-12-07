@@ -13,6 +13,7 @@ import User from "./models/userModel.js";
 import userRouter from "./routes/userRoutes.js";
 import messageRouter from "./routes/messageRoutes.js";
 import { handleBodyError, validateImageSize } from "./middleware/error.js";
+import { requiredEnv } from "./config/env.js";
 
 const app = express();
 
@@ -23,12 +24,10 @@ if (process.env.TRUSTED_PROXIES)
   );
 
 const port = process.env.PORT || 5001;
-
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "https://ping-me-liyw.vercel.app", // no trailing slash
-];
+const allowedOrigins = requiredEnv("CORS_ORIGINS")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Middleware
 app.use(cookieParser());
@@ -93,7 +92,7 @@ io.use(async (socket, next) => {
 
     const account = await User.exists({ _id: session.userId });
 
-    if (
+    if ( 
       !account ||
       typeof session.exp !== "number" ||
       !Number.isFinite(session.exp) ||
