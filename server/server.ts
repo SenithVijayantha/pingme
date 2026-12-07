@@ -1,12 +1,14 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import "dotenv/config";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { pathToFileURL } from "node:url";
 import http from "node:http";
 import { Server } from "socket.io";
 
 import { connectDB } from "./config/db.js";
 import { verifySessionToken } from "./lib/utils.js";
+import type { MessageRecord } from "./models/messageModel.js";
 import User from "./models/userModel.js";
 import userRouter from "./routes/userRoutes.js";
 import messageRouter from "./routes/messageRoutes.js";
@@ -14,7 +16,6 @@ import messageRouter from "./routes/messageRoutes.js";
 const app = express();
 if (process.env.TRUSTED_PROXIES) app.set("trust proxy", process.env.TRUSTED_PROXIES.split(",").map((value) => value.trim()));
 const port = process.env.PORT || 5001;
-// const server = http.createServer(app);
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -33,12 +34,13 @@ app.use(
 
 // Allow room for base64 encoding and the surrounding JSON.
 app.use(express.json({ limit: "5mb" }));
-app.use((error, req, res, next) => {
-  if (error.type === "entity.too.large") {
+const handleBodyError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
     return res.status(413).json({ success: false, message: "Request too large. Images must be 3 MiB or smaller." });
   }
   next(error);
-});
+};
+app.use(handleBodyError);
 app.use((req, res, next) => {
   for (const image of [req.body?.image, req.body?.profilePic]) {
     if (typeof image !== "string" || !image.startsWith("data:")) continue;
@@ -61,7 +63,14 @@ app.use("/api/messages", messageRouter);
 const server = http.createServer(app);
 
 // Setup Socket.IO
-export const io = new Server(server, {
+type ServerEvents = {
+  newMessage: (message: MessageRecord) => void;
+  getOnlineUsers: (users: string[]) => void;
+  sessionExpired: () => void;
+};
+type SocketSession = { userId: string; expiresAt: number };
+
+export const io = new Server<Record<string, never>, ServerEvents, Record<string, never>, SocketSession>(server, {
   cors: {
     origin: allowedOrigins,
     credentials: true,
@@ -75,13 +84,17 @@ export const io = new Server(server, {
 io.engine.use(cookieParser());
 io.use(async (socket, next) => {
   try {
-    const session = verifySessionToken(socket.request.cookies.token);
+    const cookies = "cookies" in socket.request ? socket.request.cookies : undefined;
+    if (!cookies || typeof cookies !== "object" || !("token" in cookies)) {
+      return next(new Error("Unauthorized"));
+    }
+    const session = verifySessionToken(cookies.token);
     if (typeof session.userId !== "string")
       return next(new Error("Unauthorized"));
     const account = await User.exists({ _id: session.userId });
     if (
       !account ||
-      !Number.isFinite(session.exp) ||
+      typeof session.exp !== "number" || !Number.isFinite(session.exp) ||
       session.exp * 1000 <= Date.now()
     ) {
       return next(new Error("Unauthorized"));
@@ -95,7 +108,7 @@ io.use(async (socket, next) => {
 });
 
 // store online users
-const onlineUsers = new Set();
+const onlineUsers = new Set<string>();
 
 // Socket.io connection handler
 io.on("connection", (socket) => {
@@ -126,8 +139,9 @@ io.on("connection", (socket) => {
 // connect DB and start server
 if (!process.env.JWT_SECRET?.trim()) throw new Error("JWT_SECRET is required");
 await connectDB();
-// Managed runtimes serve the exported server; local development binds a port.
-if (process.env.NODE_ENV === "dev") {
+// Managed runtimes import the server. A standalone process owns its listener.
+const standalone = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (standalone || process.env.NODE_ENV === "dev") {
   server.listen(port, () => console.log("Server started on PORT:", port));
 }
 

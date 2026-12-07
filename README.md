@@ -68,7 +68,7 @@ All variables belong in `server/.env` except `NEXT_PUBLIC_BACKEND_URL`, which be
 | --- | --- | --- | --- |
 | `MONGO_URI` | Yes | MongoDB connection string, supplied by Compose when containerized | Native: `mongodb://localhost:27017/pingme` |
 | `JWT_SECRET` | Yes | Private signing key for session tokens | Generate a unique random value |
-| `NODE_ENV` | Yes for local listening | The API binds its own port when set to the literal value `dev` | `dev` locally and in Compose |
+| `NODE_ENV` | Recommended | Use `dev` for local development and `production` for secure cross-site cookies | `dev` locally and in Compose |
 | `TRUSTED_PROXIES` | Optional behind a reverse proxy | Comma-separated trusted proxy IP addresses or CIDRs used to identify clients for rate limiting | Leave unset for direct connections |
 | `PORT` | Optional | API listener port | Template and Compose: `5000`; server fallback: `5001` |
 | `CLOUDINARY_CLOUD_NAME` | For uploads | Cloudinary account cloud name | `your-cloud-name` |
@@ -92,7 +92,7 @@ flowchart LR
 | Layer | Technologies |
 | --- | --- |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, Axios, Socket.IO client |
-| Backend and storage | Node.js, Express, Socket.IO, MongoDB, Mongoose, Cloudinary |
+| Backend and storage | TypeScript, Node.js, Express, Socket.IO, MongoDB, Mongoose, Cloudinary |
 | Authentication | bcryptjs password hashes and seven-day JWTs in HTTP-only cookies |
 | Development and infrastructure | npm lockfiles, ESLint, nodemon, Docker Compose |
 
@@ -105,13 +105,14 @@ client/
   src/contexts/    Browser session, socket connection, and chat state
   public/          Static images and icons
 server/
-  server.js        HTTP server, middleware, router mounts, and socket events
+  server.ts        HTTP server, middleware, router mounts, and socket events
   routes/          Authentication and message routes
   controllers/     Account, conversation, and upload handlers
   middleware/      Session cookie verification
   models/          Mongoose user and message schemas
   config/          MongoDB and Cloudinary connections
-Dockerfile         Shared Node image recipe for the client and server
+  Dockerfile       Compiles TypeScript and packages the production server
+Dockerfile         Node image recipe used by the client
 compose.yaml       Local services, ports, health check, and database volume
 ```
 
@@ -151,11 +152,15 @@ Run these package scripts from the directory in the first column.
 | `client/` | `npm run build` | Build the production client |
 | `client/` | `npm start` | Serve the built client on port 5173 |
 | `server/` | `npm run server` | Run the API with nodemon and restart on edits |
-| `server/` | `npm start` | Run the API entry point once with Node.js |
+| `server/` | `npm run typecheck` | Check application and test types |
+| `server/` | `npm run lint` | Lint the TypeScript server and tests |
+| `server/` | `npm test` | Run the socket session and delivery integration test |
+| `server/` | `npm run build` | Compile the application to `dist/` |
+| `server/` | `npm start` | Start the compiled API with Node.js |
 
 ### Testing
 
-After installing both packages' dependencies, run `node --test server/test/socket-session.test.js` from the repository root to check socket authentication and private delivery. The test opens local Socket.IO connections and substitutes in-memory database operations.
+After installing the server dependencies, run `npm --prefix server test` from the repository root to check socket authentication and private delivery. The test opens local Socket.IO connections and substitutes in-memory database operations.
 
 For a browser check, lint and build the client, then open two browser profiles with different accounts. Send a message, verify that it arrives without a refresh, and reload to check the saved conversation. With Cloudinary configured, send a photo and check that it appears in the conversation's media panel.
 
@@ -163,7 +168,9 @@ For a browser check, lint and build the client, then open two browser profiles w
 
 Set `NEXT_PUBLIC_BACKEND_URL` to the public API origin **before** building the client. Run `npm run build` followed by `npm start` from `client/`.
 
-The API exports its HTTP server for a hosting runtime to serve. Setting `NODE_ENV=production` enables secure cross-site session cookies and leaves the HTTP listener to that runtime. The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/server.js) · [Compose configuration](compose.yaml)
+From `server/`, run `npm ci` and `npm run build`. The compiler uses strict checking, ES2022, and NodeNext module resolution. Relative imports in TypeScript use the emitted `.js` extension so Node can load the compiled ES modules. The type check includes the integration test, and the production build emits only application code. ESLint loads its configuration directly from `eslint.config.mjs` before compilation.
+
+Set `NODE_ENV=production` for secure cross-site session cookies. Run `npm start` to bind the configured port, or import the default HTTP server from `dist/server.js` in a managed runtime. Production requires the compiled files, package manifest, and runtime dependencies (`npm ci --omit=dev`). The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/server.ts) · [Compose configuration](compose.yaml)
 
 ## Contributing
 

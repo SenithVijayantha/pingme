@@ -1,3 +1,5 @@
+import type { RequestHandler } from "express";
+import { errorMessage, sessionUser, type PublicUser, type Failure } from "../lib/http.js";
 import bcrypt from "bcryptjs";
 
 import { generateToken } from "../lib/utils.js";
@@ -6,12 +8,17 @@ import cloudinary from "../config/cloudinary.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-function publicUser({ _id, email, fullName, bio, profilePic, createdAt, updatedAt }) {
+type Credentials = { email: string; password: string };
+type Profile = { fullName?: string; bio?: string; profilePic?: string };
+type AccountResponse = Failure | { success: true; userData: PublicUser; message: string };
+type ProfileResponse = Failure | { success: true; user: PublicUser; message?: string };
+
+function publicUser({ _id, email, fullName, bio, profilePic, createdAt, updatedAt }: PublicUser) {
   return { _id, email, fullName, bio, profilePic, createdAt, updatedAt };
 }
 
 // Sign up
-export const signup = async (req, res) => {
+export const signup: RequestHandler<object, AccountResponse, Credentials & Profile> = async (req, res) => {
   const { fullName, email, password, bio } = req.body;
 
   try {
@@ -63,13 +70,13 @@ export const signup = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Login
-export const login = async (req, res) => {
+export const login: RequestHandler<object, AccountResponse, Credentials> = async (req, res) => {
   try {
     const { email, password } = req.body;
     const userData = await User.findOne({ email });
@@ -108,17 +115,17 @@ export const login = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // logout
-export const logout = (req, res) => {
+export const logout: RequestHandler<object, { success: true; message: string }> = (req, res) => {
   res.cookie("token", "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "Strict",
+    sameSite: "strict",
     expires: new Date(0),
   });
 
@@ -128,15 +135,15 @@ export const logout = (req, res) => {
 };
 
 // Checks if user is authenticated
-export const checkAuth = (req, res) => {
-  res.status(200).json({ success: true, user: publicUser(req.user) });
+export const checkAuth: RequestHandler<object, ProfileResponse> = (req, res) => {
+  res.status(200).json({ success: true, user: publicUser(sessionUser(req)) });
 };
 
 // Updates user profile
-export const updateProfile = async (req, res) => {
+export const updateProfile: RequestHandler<object, ProfileResponse, Profile> = async (req, res) => {
   try {
     const { profilePic, bio, fullName } = req.body;
-    const userId = req.user._id;
+    const userId = sessionUser(req)._id;
     let updatedUser;
 
     if (!profilePic) {
@@ -153,6 +160,7 @@ export const updateProfile = async (req, res) => {
         { new: true }
       );
     }
+    if (!updatedUser) throw new Error("User missing after profile update");
     return res.json({
       success: true,
       user: publicUser(updatedUser),
@@ -164,7 +172,6 @@ export const updateProfile = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      user: updateProfile,
     });
   }
 };

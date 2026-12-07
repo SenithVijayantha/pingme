@@ -1,18 +1,26 @@
+import type { RequestHandler } from "express";
+import { sessionUser, errorMessage, type Failure, type PublicUser } from "../lib/http.js";
+import type { MessageRecord } from "../models/messageModel.js";
 import mongoose from "mongoose";
 import cloudinary from "../config/cloudinary.js";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
 import { io } from "../server.js";
 
+type IdParams = { id: string };
+type Sidebar = { users: PublicUser[]; unseenMessages: Record<string, number> };
+type History = { messages: MessageRecord[]; nextCursor: string | null; remainingUnread: number };
+type Result<T> = Failure | ({ success: true } & T);
+
 // Get all users (exclude logged in User)
-export const getUsersForSidebar = async (req, res) => {
+export const getUsersForSidebar: RequestHandler<object, Result<Sidebar>> = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = sessionUser(req)._id;
     const filteredUsers = await User.find({ _id: { $ne: userId } }).select(
       "-password"
     );
 
-    const counts = await Message.aggregate([
+    const counts = await Message.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
       { $match: { receiverId: userId, seen: false } },
       { $group: { _id: "$senderId", count: { $sum: 1 } } },
     ]);
@@ -27,7 +35,7 @@ export const getUsersForSidebar = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
@@ -35,12 +43,12 @@ export const getUsersForSidebar = async (req, res) => {
 const historyPageSize = 50;
 
 // Load one conversation page, newest first in the database.
-export const getMessages = async (req, res) => {
+export const getMessages: RequestHandler<IdParams, Result<History>, unknown, { before?: unknown }> = async (req, res) => {
   try {
     const { id: selectedUserId } = req.params;
-    const myID = req.user._id;
+    const myID = sessionUser(req)._id;
 
-    const filter = {
+    const filter: mongoose.FilterQuery<MessageRecord> = {
       $or: [
         { senderId: myID, receiverId: selectedUserId },
         { senderId: selectedUserId, receiverId: myID },
@@ -80,16 +88,16 @@ export const getMessages = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Mark messages as seen
-export const markMessagesAsSeen = async (req, res) => {
+export const markMessagesAsSeen: RequestHandler<IdParams, Failure | { success: true }> = async (req, res) => {
   try {
     const { id } = req.params;
-    const message = await Message.findOneAndUpdate({ _id: id, receiverId: req.user._id }, { seen: true });
+    const message = await Message.findOneAndUpdate({ _id: id, receiverId: sessionUser(req)._id }, { seen: true });
     if (!message) return res.status(404).json({ success: false, message: "Message not found" });
     return res.status(200).json({ success: true });
   } catch (error) {
@@ -98,17 +106,17 @@ export const markMessagesAsSeen = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Send message to a user
-export const sendMessage = async (req, res) => {
+export const sendMessage: RequestHandler<IdParams, Result<{ newMessage: MessageRecord }>, { text?: unknown; image?: unknown }> = async (req, res) => {
   try {
     const { text, image } = req.body ?? {};
     const receiverId = req.params.id;
-    const senderId = req.user._id;
+    const senderId = sessionUser(req)._id;
 
     if ((text != null && typeof text !== "string") ||
         (image != null && (typeof image !== "string" || !/^data:image\/[\w.+-]+;base64,[a-z\d+/]+=*$/i.test(image))) ||
@@ -139,7 +147,7 @@ export const sendMessage = async (req, res) => {
 
     return res.status(201).json({ success: true, newMessage });
   } catch (error) {
-    console.error("Message delivery failed", error.name);
+    console.error("Message delivery failed", error instanceof Error ? error.name : undefined);
     return res.status(500).json({ success: false, message: "Could not send message" });
   }
 };

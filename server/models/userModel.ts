@@ -13,4 +13,6 @@ const userSchema = new mongoose.Schema(
 
 const User = mongoose.model("User", userSchema);
 
+export type UserRecord = mongoose.InferSchemaType<typeof userSchema> & { _id: mongoose.Types.ObjectId };
+
 export default User;
