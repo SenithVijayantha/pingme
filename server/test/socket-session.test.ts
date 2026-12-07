@@ -5,9 +5,9 @@ import { io as connect, type Socket } from "socket.io-client";
 import test from "node:test";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
-import User from "../models/userModel.js";
-import Message from "../models/messageModel.js";
-import { generateToken } from "../lib/utils.js";
+import User from "../src/models/userModel.js";
+import Message from "../src/models/messageModel.js";
+import { generateToken } from "../src/lib/utils.js";
 
 test(
   "socket admission and private delivery use the session cookie",

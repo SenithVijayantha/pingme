@@ -1,5 +1,10 @@
 import type { RequestHandler } from "express";
-import { errorMessage, sessionUser, type PublicUser, type Failure } from "../lib/http.js";
+import {
+  errorMessage,
+  sessionUser,
+  type PublicUser,
+  type Failure,
+} from "../lib/http.js";
 import bcrypt from "bcryptjs";
 
 import { generateToken } from "../lib/utils.js";
@@ -10,15 +15,31 @@ const isProduction = process.env.NODE_ENV === "production";
 
 type Credentials = { email: string; password: string };
 type Profile = { fullName?: string; bio?: string; profilePic?: string };
-type AccountResponse = Failure | { success: true; userData: PublicUser; message: string };
-type ProfileResponse = Failure | { success: true; user: PublicUser; message?: string };
+type AccountResponse =
+  | Failure
+  | { success: true; userData: PublicUser; message: string };
+type ProfileResponse =
+  | Failure
+  | { success: true; user: PublicUser; message?: string };
 
-function publicUser({ _id, email, fullName, bio, profilePic, createdAt, updatedAt }: PublicUser) {
+function publicUser({
+  _id,
+  email,
+  fullName,
+  bio,
+  profilePic,
+  createdAt,
+  updatedAt,
+}: PublicUser) {
   return { _id, email, fullName, bio, profilePic, createdAt, updatedAt };
 }
 
 // Sign up
-export const signup: RequestHandler<object, AccountResponse, Credentials & Profile> = async (req, res) => {
+export const signup: RequestHandler<
+  object,
+  AccountResponse,
+  Credentials & Profile
+> = async (req, res) => {
   const { fullName, email, password, bio } = req.body;
 
   try {
@@ -29,7 +50,12 @@ export const signup: RequestHandler<object, AccountResponse, Credentials & Profi
     }
 
     if (typeof password !== "string" || password.length < 6) {
-      return res.status(400).json({ success: false, message: "Use at least 6 characters for your password" });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Use at least 6 characters for your password",
+        });
     }
 
     const user = await User.findOne({ email });
@@ -76,7 +102,11 @@ export const signup: RequestHandler<object, AccountResponse, Credentials & Profi
 };
 
 // Login
-export const login: RequestHandler<object, AccountResponse, Credentials> = async (req, res) => {
+export const login: RequestHandler<
+  object,
+  AccountResponse,
+  Credentials
+> = async (req, res) => {
   try {
     const { email, password } = req.body;
     const userData = await User.findOne({ email });
@@ -121,7 +151,10 @@ export const login: RequestHandler<object, AccountResponse, Credentials> = async
 };
 
 // logout
-export const logout: RequestHandler<object, { success: true; message: string }> = (req, res) => {
+export const logout: RequestHandler<
+  object,
+  { success: true; message: string }
+> = (req, res) => {
   res.cookie("token", "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -135,12 +168,19 @@ export const logout: RequestHandler<object, { success: true; message: string }> 
 };
 
 // Checks if user is authenticated
-export const checkAuth: RequestHandler<object, ProfileResponse> = (req, res) => {
+export const checkAuth: RequestHandler<object, ProfileResponse> = (
+  req,
+  res,
+) => {
   res.status(200).json({ success: true, user: publicUser(sessionUser(req)) });
 };
 
 // Updates user profile
-export const updateProfile: RequestHandler<object, ProfileResponse, Profile> = async (req, res) => {
+export const updateProfile: RequestHandler<
+  object,
+  ProfileResponse,
+  Profile
+> = async (req, res) => {
   try {
     const { profilePic, bio, fullName } = req.body;
     const userId = sessionUser(req)._id;
@@ -150,14 +190,14 @@ export const updateProfile: RequestHandler<object, ProfileResponse, Profile> = a
       updatedUser = await User.findByIdAndUpdate(
         userId,
         { bio, fullName },
-        { new: true }
+        { new: true },
       );
     } else {
       const upload = await cloudinary.uploader.upload(profilePic);
       updatedUser = await User.findByIdAndUpdate(
         userId,
         { profilePic: upload.secure_url, bio, fullName },
-        { new: true }
+        { new: true },
       );
     }
     if (!updatedUser) throw new Error("User missing after profile update");

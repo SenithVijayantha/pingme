@@ -8,11 +8,13 @@ const userSchema = new mongoose.Schema(
     profilePic: { type: String, default: "" },
     bio: { type: String },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const User = mongoose.model("User", userSchema);
 
-export type UserRecord = mongoose.InferSchemaType<typeof userSchema> & { _id: mongoose.Types.ObjectId };
+export type UserRecord = mongoose.InferSchemaType<typeof userSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
 
 export default User;
