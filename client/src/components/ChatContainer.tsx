@@ -7,7 +7,7 @@ import {
   MessageSquare,
   Send,
 } from "lucide-react";
-import toast from "react-hot-toast";
+import { toast } from "@/components/ui/toast";
 
 import { formatDate, MAX_IMAGE_BYTES, readFileAsDataUrl, cn } from "@/lib/utils";
 import { useChat } from "@/contexts/ChatContext";
@@ -113,12 +113,12 @@ const ChatContainer = () => {
     if (!file) return;
 
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error("Choose an image of 3 MiB or smaller");
+      toast.add({ type: "error", title: "Choose an image of 3 MiB or smaller" });
       input.value = "";
       return;
     }
     if (!file.type.startsWith("image/")) {
-      toast.error("Select an image file");
+      toast.add({ type: "error", title: "Select an image file" });
       input.value = "";
       return;
     }
@@ -127,7 +127,7 @@ const ChatContainer = () => {
       const dataUrl = await readFileAsDataUrl(file);
       await sendMessage({ image: dataUrl });
     } catch {
-      toast.error("Failed to read the selected image.");
+      toast.add({ type: "error", title: "Failed to read the selected image." });
     } finally {
       input.value = "";
     }

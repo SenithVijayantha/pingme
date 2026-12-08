@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import axios, { type AxiosInstance } from "axios";
-import toast from "react-hot-toast";
+import { toast } from "@/components/ui/toast";
 import { io } from "socket.io-client";
 import type { Socket } from "socket.io-client";
 
@@ -68,7 +68,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         const guest = axios.isAxiosError(error) && error.response?.status === 401;
-        if (!controller.signal.aborted && !guest) toast.error(getErrorMessage(error));
+        if (!controller.signal.aborted && !guest) {
+          toast.add({ type: "error", title: getErrorMessage(error) });
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -84,12 +86,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (data.success) {
         setAuthUser(data.userData);
         setSocket(createSessionSocket());
-        toast.success(data.message);
+        toast.add({ type: "success", title: data.message });
       } else {
-        toast.error(data.message);
+        toast.add({ type: "error", title: data.message });
       }
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toast.add({ type: "error", title: getErrorMessage(error) });
     }
   };
 
@@ -101,7 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setAuthUser(null);
       setOnlineUsers([]);
       setSocket(null);
-      toast.success(data.message);
+      toast.add({ type: "success", title: data.message });
     }
   };
 
@@ -111,11 +113,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data } = await api.put("/api/auth/update-profile", body);
       if (data.success) {
         setAuthUser(data.user);
-        toast.success(data.message);
+        toast.add({ type: "success", title: data.message });
         return true;
       }
     } catch {
-      toast.error("We couldn't update your profile. Please try again.");
+      toast.add({ type: "error", title: "We couldn't update your profile. Please try again." });
     }
     return false;
   };

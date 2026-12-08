@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { CircleUser } from "lucide-react";
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
+import { toast } from "@/components/ui/toast";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { MAX_IMAGE_BYTES, readFileAsDataUrl } from "@/lib/utils";
@@ -56,7 +56,7 @@ const ProfilePage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error("Choose an image of 3 MiB or smaller");
+      toast.add({ type: "error", title: "Choose an image of 3 MiB or smaller" });
       e.target.value = "";
       return;
     }
@@ -81,7 +81,7 @@ const ProfilePage = () => {
         : userData;
       if (await updateProfile(body)) router.push("/");
     } catch {
-      toast.error("Failed to read the selected image.");
+      toast.add({ type: "error", title: "Failed to read the selected image." });
     }
   };
 

@@ -9,7 +9,7 @@ import {
   useRef,
 } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import toast from "react-hot-toast";
+import { toast } from "@/components/ui/toast";
 
 import { useAuth } from "./AuthContext";
 import type { Message, UnseenMessages, User } from "@/types";
@@ -69,7 +69,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to load users.");
+      toast.add({ type: "error", title: "Failed to load users." });
     }
   }, [axios]);
 
@@ -98,7 +98,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         });
       } catch (error) {
         console.error(error);
-        toast.error("Failed to load messages.");
+        toast.add({ type: "error", title: "Failed to load messages." });
       }
     },
     [axios, mergeMessages],
@@ -134,11 +134,11 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         mergeMessages(selectedUser._id, [data.newMessage]);
         return true;
       } else {
-        toast.error("Failed to send the message");
+        toast.add({ type: "error", title: "Failed to send the message" });
       }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to send the message");
+      toast.add({ type: "error", title: "Failed to send the message" });
     } finally {
       if (messageData.image) setIsUploading(false);
     }
@@ -156,7 +156,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         mergeMessages(newMessage.senderId, [newMessage]);
         void axios.put(`/api/messages/mark/${newMessage._id}`)
           .then(() => mergeMessages(newMessage.senderId, [{ ...newMessage, seen: true }]))
-          .catch(() => toast.error("Could not mark the message as read"));
+          .catch(() => toast.add({ type: "error", title: "Could not mark the message as read" }));
       } else {
         setUnseenMessages((prev) => ({
           ...prev,

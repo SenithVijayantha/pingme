@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Toaster } from "react-hot-toast";
+import { Toaster } from "@/components/ui/toast";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -16,7 +16,7 @@ export default function Providers({ children }: { children: ReactNode }) {
     <AuthProvider>
       <ThemeProvider defaultTheme="dark">
         <div className="min-h-screen bg-background text-foreground">
-          <Toaster position="top-center" />
+          <Toaster />
           <SessionChat>{children}</SessionChat>
         </div>
       </ThemeProvider>
