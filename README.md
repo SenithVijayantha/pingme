@@ -137,12 +137,14 @@ client/
   public/          Static images and icons
 server/
   src/
-    server.ts        HTTP startup, router mounts, and socket session handling
+    app.ts           Express middleware and API routes
+    server.ts        HTTP, Socket.IO and database startup and shutdown
+    modules/socket/  Socket transport, session admission, events and online presence
     modules/user/    Account and profile routes, controller, and Mongoose model
     modules/message/ Conversation routes, controller, and Mongoose model
     config/          Environment, allowed origins, MongoDB, and Cloudinary
     constants/       Shared image size limit
-    lib/             HTTP helpers, session tokens, and Socket.IO instance
+    lib/             HTTP helpers and session tokens
     middleware/      Authentication, rate limits, and request validation
   test/            Socket session and private delivery integration test
 

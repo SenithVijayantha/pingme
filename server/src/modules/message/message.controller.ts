@@ -10,7 +10,8 @@ import mongoose from "mongoose";
 import cloudinary from "../../config/cloudinary.js";
 import Message from "./message.model.js";
 import User from "../user/user.model.js";
-import { io } from "../../lib/socket.js";
+import { io } from "../socket/socket.js";
+import { userRoom } from "../socket/socket.presence.js";
 
 const historyPageSize = 50;
 
@@ -212,7 +213,7 @@ export const sendMessage: RequestHandler<
     });
 
     // Emit the new message to the receiver's socket
-    io.to(`user:${receiverId}`).emit("newMessage", newMessage);
+    io.to(userRoom(receiverId)).emit("newMessage", newMessage);
 
     return res.status(201).json({ success: true, newMessage });
   } catch (error) {
