@@ -20,10 +20,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 
 const ProfilePage = () => {
   const { authUser, updateProfile } = useAuth();
+  const [isSaving, setIsSaving] = useState(false);
+  const saveInProgress = useRef(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const router = useRouter();
@@ -74,6 +77,10 @@ const ProfilePage = () => {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Guard repeat submissions even before React renders the disabled button.
+    if (saveInProgress.current) return;
+    saveInProgress.current = true;
+    setIsSaving(true);
 
     try {
       const body = selectedImage
@@ -82,6 +89,9 @@ const ProfilePage = () => {
       if (await updateProfile(body)) router.push("/");
     } catch {
       toast.add({ type: "error", title: "Failed to read the selected image." });
+    } finally {
+      saveInProgress.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -159,8 +169,9 @@ const ProfilePage = () => {
               />
             </div>
 
-            <Button type="submit" className="w-fit">
-              Save
+            <Button type="submit" className="w-fit" disabled={isSaving} aria-busy={isSaving}>
+              {isSaving && <Spinner aria-hidden="true" />}
+              {isSaving ? "Saving..." : "Save"}
             </Button>
           </form>
         </CardContent>
