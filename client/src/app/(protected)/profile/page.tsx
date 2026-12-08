@@ -136,7 +136,6 @@ const ProfilePage = () => {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => fileInputRef.current?.click()}
               >
                 Upload profile image
