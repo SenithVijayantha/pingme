@@ -23,7 +23,12 @@ export function removeIfOffline(
   userId: string,
   rooms: ReadonlyMap<string, Set<string>>,
 ) {
-  if (!rooms.has(userRoom(userId))) onlineUsers.delete(userId);
+  if (
+    // If the user's room still exists, the user has at least one remaining connection
+    // with the default in-memory adapter. Otherwise, the user is offline.
+    !rooms.has(userRoom(userId))
+  )
+    onlineUsers.delete(userId);
 }
 
 /** @returns A snapshot suitable for broadcasting to connected clients. */
