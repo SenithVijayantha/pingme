@@ -2,8 +2,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import axios, { type AxiosInstance } from "axios";
+import axios, { AxiosError, type AxiosInstance } from "axios";
 import { toast } from "@/components/ui/toast";
+import { notifyApiError } from "@/lib/notify-api-error";
 import { io } from "socket.io-client";
 import type { Socket } from "socket.io-client";
 
@@ -11,6 +12,20 @@ import type { AuthState, ProfileUpdate, User, UserCredentials } from "@/types";
 
 const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
 const api = axios.create({ baseURL: backendUrl, withCredentials: true });
+
+// A resolved response can still carry the API's explicit failure envelope.
+api.interceptors.response.use((response) => {
+  if (response.data?.success === false) {
+    throw new AxiosError(
+      "API operation failed",
+      undefined,
+      response.config,
+      response.request,
+      response,
+    );
+  }
+  return response;
+});
 
 export interface AuthContextValue {
   axios: AxiosInstance;
@@ -24,9 +39,6 @@ export interface AuthContextValue {
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : "Something went wrong";
 
 function createSessionSocket() {
   return io(backendUrl, {
@@ -44,14 +56,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    const interceptor = api.interceptors.response.use(undefined, (error) => {
-      if (axios.isAxiosError(error) && error.response?.status === 401) {
-        setAuthUser(null);
-        setOnlineUsers([]);
-        setSocket(null);
-      }
-      return Promise.reject(error);
-    });
+    const interceptor = api.interceptors.response.use(
+      undefined,
+      (error: unknown) => {
+        if (
+          axios.isAxiosError(error) &&
+          error.response?.status === 401 &&
+          error.config?.url !== "/api/auth/login" &&
+          error.config?.url !== "/api/auth/signup"
+        ) {
+          setAuthUser(null);
+          setOnlineUsers([]);
+          setSocket(null);
+        }
+        return Promise.reject(error);
+      },
+    );
     return () => api.interceptors.response.eject(interceptor);
   }, []);
 
@@ -67,9 +87,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setSocket(createSessionSocket());
         }
       } catch (error) {
-        const guest = axios.isAxiosError(error) && error.response?.status === 401;
+        const guest =
+          axios.isAxiosError(error) && error.response?.status === 401;
         if (!controller.signal.aborted && !guest) {
-          toast.add({ type: "error", title: getErrorMessage(error) });
+          notifyApiError(
+            error,
+            "Unable to restore your session. Please try again.",
+          );
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -87,23 +111,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setAuthUser(data.userData);
         setSocket(createSessionSocket());
         toast.add({ type: "success", title: data.message });
-      } else {
-        toast.add({ type: "error", title: data.message });
       }
     } catch (error) {
-      toast.add({ type: "error", title: getErrorMessage(error) });
+      notifyApiError(
+        error,
+        state === "signup"
+          ? "Unable to create your account."
+          : "Unable to sign in.",
+      );
     }
   };
 
   //   handle user log out and socket disconnection
   const logout = async () => {
-    const { data } = await api.post("/api/auth/logout");
-
-    if (data.success) {
-      setAuthUser(null);
-      setOnlineUsers([]);
-      setSocket(null);
-      toast.add({ type: "success", title: data.message });
+    try {
+      const { data } = await api.post("/api/auth/logout");
+      if (data.success) {
+        setAuthUser(null);
+        setOnlineUsers([]);
+        setSocket(null);
+        toast.add({ type: "success", title: data.message });
+      }
+    } catch (error) {
+      notifyApiError(error, "Unable to sign out. Please try again.");
     }
   };
 
@@ -116,8 +146,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         toast.add({ type: "success", title: data.message });
         return true;
       }
-    } catch {
-      toast.add({ type: "error", title: "We couldn't update your profile. Please try again." });
+    } catch (error) {
+      notifyApiError(
+        error,
+        "We couldn't update your profile. Please try again.",
+      );
     }
     return false;
   };

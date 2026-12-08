@@ -9,7 +9,7 @@ import {
   useRef,
 } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { toast } from "@/components/ui/toast";
+import { notifyApiError } from "@/lib/notify-api-error";
 
 import { useAuth } from "./AuthContext";
 import type { Message, UnseenMessages, User } from "@/types";
@@ -68,8 +68,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         setUnseenMessages(data.unseenMessages);
       }
     } catch (error) {
-      console.error(error);
-      toast.add({ type: "error", title: "Failed to load users." });
+      notifyApiError(error, "Failed to load users.");
     }
   }, [axios]);
 
@@ -97,8 +96,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
           return { ...current, [userId]: next };
         });
       } catch (error) {
-        console.error(error);
-        toast.add({ type: "error", title: "Failed to load messages." });
+        notifyApiError(error, "Failed to load messages.");
       }
     },
     [axios, mergeMessages],
@@ -133,12 +131,9 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       if (data.success) {
         mergeMessages(selectedUser._id, [data.newMessage]);
         return true;
-      } else {
-        toast.add({ type: "error", title: "Failed to send the message" });
       }
     } catch (error) {
-      console.error(error);
-      toast.add({ type: "error", title: "Failed to send the message" });
+      notifyApiError(error, messageData.image ? "Failed to send the image." : "Failed to send the message.");
     } finally {
       if (messageData.image) setIsUploading(false);
     }
@@ -156,7 +151,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         mergeMessages(newMessage.senderId, [newMessage]);
         void axios.put(`/api/messages/mark/${newMessage._id}`)
           .then(() => mergeMessages(newMessage.senderId, [{ ...newMessage, seen: true }]))
-          .catch(() => toast.add({ type: "error", title: "Could not mark the message as read" }));
+          .catch((error: unknown) => notifyApiError(error, "Could not mark the message as read."));
       } else {
         setUnseenMessages((prev) => ({
           ...prev,
