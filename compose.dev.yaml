@@ -1,0 +1,25 @@
+services:
+  mongo:
+    restart: "no"
+
+  server:
+    build:
+      target: server-development
+    restart: "no"
+    environment:
+      NODE_ENV: development
+      CHOKIDAR_USEPOLLING: ${DOCKER_WATCH_POLLING:-true}
+    volumes:
+      - ./server/src:/app/src:ro
+
+  client:
+    build:
+      target: client-development
+    restart: "no"
+    environment:
+      NODE_ENV: development
+      DOCKER_WATCH_POLLING: ${DOCKER_WATCH_POLLING:-true}
+      NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:-http://localhost:5000}
+    volumes:
+      - ./client/src:/app/src:ro
+      - ./client/public:/app/public:ro

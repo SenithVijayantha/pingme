@@ -12,7 +12,7 @@ PingMe is a one-to-one chat application for the web. Users can find each other b
 
 ## Getting started
 
-Clone the repository and run the setup commands from its root. Choose Docker Compose to run the whole stack, or use the native workflow for live edits.
+Clone the repository and run the setup commands from its root. Choose Docker Compose to run the whole stack, or use the native workflow to run Node directly.
 
 ```sh
 git clone https://github.com/SenithVijayantha/PingMe.git
@@ -21,21 +21,51 @@ cd PingMe
 
 ### Docker Compose
 
-1. Start Docker Desktop or Docker Engine with the Compose plugin. Compose uses a locally installed `mongo:latest` image. If you need the image, run `docker pull mongo:latest` once.
-2. For a new checkout, copy [server/.env.example](server/.env.example) to `server/.env`. Set `JWT_SECRET` to a randomly generated secret. Add Cloudinary credentials if you want image messages and profile photos. Compose sets the database URI, server mode, and browser API URL.
-3. Build and start all three services.
+Use Docker Desktop in Linux-container mode or Docker Engine with the Compose v2 plugin and BuildKit. From the repository root, copy `server/.env.example` to `server/.env`. Set `JWT_SECRET` to a long random value (generate one with `node -p "require('crypto').randomBytes(32).toString('hex')"`). Add Cloudinary credentials for photo uploads. The optional root `.env` uses [.env.example](.env.example) for Compose settings.
 
-   ```sh
-   docker compose up -d --build
-   ```
+**Development** starts Next.js Fast Refresh and nodemon on the host ports below.
 
-| Service | Local address | Purpose |
+```sh
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+```
+
+**Production** builds the Next.js standalone server and the compiled Express API. Both run directly under Node as the unprivileged `node` user. Set the public API origin in the root `.env` before building and the exact frontend origin in `CORS_ORIGINS` in the server env file. For deployment, terminate HTTPS at your ingress and forward HTTP and Socket.IO upgrades to the API. Production session cookies require a secure context.
+
+```sh
+docker compose up -d --build
+```
+
+| Service | Default address | Purpose |
 | --- | --- | --- |
-| `client` | [Open PingMe](http://localhost:5173) | Next.js development server |
-| `server` | [Check API status](http://localhost:5000/api/status) | Express API and Socket.IO |
-| `mongo` | `mongo:27017` inside Compose | MongoDB, accessible on the container network |
+| Client | [Open PingMe](http://localhost:5173) | Login and chat |
+| Server | [API status](http://localhost:5000/api/status) | REST and Socket.IO |
+| MongoDB | `mongo:27017` inside Compose | Persistent storage in the existing `mongo-data` volume |
 
-The API waits for the database health check. MongoDB stores data in the named volume `mongo-data`, mounted at `/data/db`. Use `docker compose logs -f client server` to follow application logs and `docker compose down` to stop the stack while retaining chat history. After editing source files, rerun the build-and-start command to update the containers.
+The API starts after MongoDB answers a ping. The client starts after the API responds. Both published ports bind to host loopback. The browser resolves `NEXT_PUBLIC_BACKEND_URL` itself. Use a browser-reachable hostname for that URL and keep the Docker service name `mongo` in the API's database URI. The bundled MongoDB uses network isolation and has authentication disabled. Only the API shares its internal network. For a separately secured database, set `DOCKER_MONGO_URI` in the root environment. When reusing an existing volume, set `MONGO_IMAGE` to the version compatible with its data before starting.
+
+**Everyday commands.** Use the same project name and file options throughout the lifetime of a stack. These examples target development. Omit both `-f` options for production.
+
+```sh
+docker compose -f compose.yaml -f compose.dev.yaml ps
+docker compose -f compose.yaml -f compose.dev.yaml logs -f client server
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build --no-deps client
+docker compose -f compose.yaml -f compose.dev.yaml down
+```
+
+Use `server` in the rebuild command for an API change. Plain `down` preserves database contents. To run both environments simultaneously, use `-p pingme-dev` and `-p pingme-prod` with every command. Give each project its own `--env-file` with distinct `CLIENT_PORT`, `SERVER_PORT`, `NEXT_PUBLIC_BACKEND_URL` and `SERVER_ENV_FILE`. Set each server file's `CORS_ORIGINS` to match its client. Compose scopes networks and database volumes by project name. Use separate browser profiles when testing independent sessions on localhost because cookies are shared across ports.
+
+**Live editing and dependencies.** Compose mounts `client/src`, `client/public` and `server/src` read-only into the development containers. Next.js sends component updates to the browser and nodemon restarts the API on TypeScript edits. Polling is enabled for Docker Desktop bind mounts. Set `DOCKER_WATCH_POLLING=false` on Linux to use filesystem events. Dependencies and build outputs live inside each container. To change a dependency, run e.g. `npm --prefix server install <package>` (or `update <package>`) on the host, keep both manifest and lockfile changes, and rebuild that service. The new image installs the lockfile with `npm ci`.
+
+| Change | Development | Production |
+| --- | --- | --- |
+| Client source or public asset, server source | Neither rebuild nor recreation. Refresh the browser for a cached static asset. | Rebuild and recreate the affected service |
+| Package manifest, lockfile, Dockerfile, or application build configuration | Rebuild and recreate the affected service | Same |
+| API credentials, CORS settings, host ports | Recreate affected containers with `up -d` | Same |
+| Public API URL | Recreate the client | Rebuild and recreate the client |
+| Watch polling | Recreate the development containers | No action |
+
+**Troubleshooting.** If edits appear stale, confirm both Compose files are active and polling is enabled, then check the watcher logs. Turbopack polling can report missing nested package directories under `node_modules` while Fast Refresh still works. Verify an actual component edit before diagnosing a reload failure. For a failed sign-in or reconnect, check the API health endpoint, browser cookie settings, the browser-visible API URL and the exact allowed origin (scheme, host and port). If the API stays unhealthy, check `mongo` and `server` logs for database connection errors or missing variables. If a port is busy, change the host port and its corresponding browser or CORS URL. Use `docker compose config -q` with the same file options to validate settings without printing secrets.
+
 
 ### Native development
 
@@ -62,13 +92,14 @@ The API waits for the database health check. MongoDB stores data in the named vo
 
 ## Environment variables
 
-All variables belong in `server/.env` except `NEXT_PUBLIC_BACKEND_URL`, which belongs in `client/.env` for native development. Only the backend URL is intended for the browser.
+The API reads `server/.env`. Native Next.js reads `client/.env`. Compose reads the browser URL and host port settings from the root `.env`. Only the backend URL is intended for the browser.
 
 | Variable | Required | Purpose | Example or default |
 | --- | --- | --- | --- |
 | `MONGO_URI` | Yes | MongoDB connection string, supplied by Compose when containerized | Native: `mongodb://localhost:27017/pingme` |
+| `CORS_ORIGINS` | Yes | Comma-separated allowed frontend origins for Express and Socket.IO | `http://localhost:5173` |
 | `JWT_SECRET` | Yes | Private signing key for session tokens | Generate a unique random value |
-| `NODE_ENV` | Recommended | Use `dev` for local development and `production` for secure cross-site cookies | `dev` locally and in Compose |
+| `NODE_ENV` | Recommended | Use `dev` for local development and `production` for secure cross-site cookies | `dev` natively, `development` or `production` in Compose |
 | `TRUSTED_PROXIES` | Optional behind a reverse proxy | Comma-separated trusted proxy IP addresses or CIDRs used to identify clients for rate limiting | Leave unset for direct connections |
 | `PORT` | Optional | API listener port | Template and Compose: `5000`; server fallback: `5001` |
 | `CLOUDINARY_CLOUD_NAME` | For uploads | Cloudinary account cloud name | `your-cloud-name` |
@@ -114,9 +145,10 @@ server/
     lib/             HTTP helpers, session tokens, and Socket.IO instance
     middleware/      Authentication, rate limits, and request validation
   test/            Socket session and private delivery integration test
-  Dockerfile       Compiles TypeScript and packages the production server
-Dockerfile         Node image recipe used by the client
-compose.yaml       Local services, ports, health check, and database volume
+
+Dockerfile         Development and production targets for both Node applications
+compose.yaml       Production services, health checks, ports, and database volume
+compose.dev.yaml   Development targets, source mounts, and watcher settings
 ```
 
 ## API reference
@@ -173,7 +205,7 @@ Set `NEXT_PUBLIC_BACKEND_URL` to the public API origin **before** building the c
 
 From `server/`, run `npm ci` and `npm run build`. The compiler uses strict checking, ES2022, and NodeNext module resolution. Relative imports in TypeScript use the emitted `.js` extension so Node can load the compiled ES modules. The type check includes the integration test, and the production build emits only application code. ESLint loads its configuration directly from `eslint.config.mjs` before compilation.
 
-Set `NODE_ENV=production` for secure cross-site session cookies. Run `npm start` to bind the configured port, or import the default HTTP server from `dist/server.js` in a managed runtime. Production requires the compiled files, package manifest, and runtime dependencies (`npm ci --omit=dev`). The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/src/server.ts) · [Compose configuration](compose.yaml)
+Set `NODE_ENV=production` for secure cross-site session cookies. Run `npm start` to bind the configured port, or import the default HTTP server from `dist/server.js` in a managed runtime. Production requires the compiled files, package manifest, and runtime dependencies (`npm ci --omit=dev`). The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The base Compose file packages both production applications for deployment behind your HTTPS ingress. [Server entry point](server/src/server.ts) · [Compose configuration](compose.yaml)
 
 ## Contributing
 

@@ -4,6 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { pathToFileURL } from "node:url";
 import http from "node:http";
+import mongoose from "mongoose";
 import { io } from "./lib/socket.js";
 
 import { connectDB } from "./config/db.js";
@@ -120,6 +121,14 @@ const standalone =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (standalone || process.env.NODE_ENV === "dev") {
   server.listen(port, () => console.log("Server started on PORT:", port));
+
+  /** Drain Socket.IO and HTTP before releasing the database connection. */
+  async function shutdown() {
+    await io.close();
+    await mongoose.disconnect();
+  }
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
 }
 
 // Export server for Vercel

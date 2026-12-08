@@ -1,0 +1,21 @@
+# Only application inputs enter the shared build context.
+**
+!client/
+!client/**
+!server/
+!server/**
+**/node_modules
+**/.next
+**/dist
+**/out
+**/build
+**/coverage
+**/.git
+**/.idea
+**/.vscode
+**/.env*
+**/.npmrc
+**/logs
+**/*.log
+**/*.tsbuildinfo
+**/next-env.d.ts

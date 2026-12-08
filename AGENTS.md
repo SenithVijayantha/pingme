@@ -1,3 +1,5 @@
+<!-- BEGIN:codebase-agent-rules -->
+
 ## Code Documentation
 
 All newly written and modified code must include clear, accurate, and meaningful documentation. Follow the documentation conventions of the language and framework used in the project.
@@ -16,3 +18,5 @@ All newly written and modified code must include clear, accurate, and meaningful
 - Never document behavior, guarantees, or error conditions that the implementation does not actually provide.
 
 Documentation must be professional, concise, and consistent throughout the codebase. Code documentation is part of the implementation and must not be treated as an optional follow-up task.
+
+<!-- END:codebase-agent-rules -->
